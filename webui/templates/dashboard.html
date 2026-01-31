@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kronos BTC 终极预测系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); }
+        .glow-green { box-shadow: 0 0 20px rgba(34,197,94,0.3); }
+        .glow-red { box-shadow: 0 0 20px rgba(239,68,68,0.3); }
+        .glow-yellow { box-shadow: 0 0 20px rgba(234,179,8,0.3); }
+        @keyframes pulse-slow { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        .animate-pulse-slow { animation: pulse-slow 2s ease-in-out infinite; }
+        .gradient-text { background: linear-gradient(135deg, #3b82f6, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <!-- 顶部导航 -->
+    <nav class="glass border-b border-gray-700 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
+                    <span class="text-xl font-bold">K</span>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold gradient-text">Kronos Pro</h1>
+                    <p class="text-xs text-gray-400">BTC 终极预测系统 v2.0</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div id="exchange-status" class="flex items-center space-x-2 px-3 py-1 rounded-full bg-gray-800">
+                    <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                    <span class="text-sm text-gray-300">OKX 已连接</span>
+                </div>
+                <button onclick="refreshData()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition">
+                    刷新数据
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <!-- 实时价格和信号卡片 -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+            <!-- BTC 价格 -->
+            <div class="glass rounded-2xl p-5 border border-gray-700">
+                <div class="flex justify-between items-start mb-3">
+                    <span class="text-gray-400 text-sm">BTC/USDT</span>
+                    <span id="price-change" class="text-green-400 text-sm">+2.34%</span>
+                </div>
+                <div id="btc-price" class="text-3xl font-bold mb-1">$98,456.78</div>
+                <div class="flex items-center space-x-2 text-sm text-gray-400">
+                    <span>24h 高: <span id="high-24h" class="text-white">$99,123</span></span>
+                    <span>|</span>
+                    <span>低: <span id="low-24h" class="text-white">$96,234</span></span>
+                </div>
+            </div>
+
+            <!-- 预测信号 -->
+            <div id="signal-card" class="glass rounded-2xl p-5 border border-green-500 glow-green">
+                <div class="text-gray-400 text-sm mb-2">预测信号</div>
+                <div class="flex items-center space-x-3">
+                    <div id="signal-icon" class="w-12 h-12 bg-green-500/20 rounded-xl flex items-center justify-center">
+                        <svg class="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div id="signal-text" class="text-2xl font-bold text-green-400">做多</div>
+                        <div id="signal-confidence" class="text-sm text-gray-400">置信度: 78%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 综合得分 -->
+            <div class="glass rounded-2xl p-5 border border-gray-700">
+                <div class="text-gray-400 text-sm mb-2">综合得分</div>
+                <div class="flex items-baseline space-x-2">
+                    <span id="total-score" class="text-3xl font-bold text-blue-400">+0.65</span>
+                    <span class="text-gray-400 text-sm">/ 1.0</span>
+                </div>
+                <div class="mt-2 h-2 bg-gray-700 rounded-full overflow-hidden">
+                    <div id="score-bar" class="h-full bg-gradient-to-r from-blue-500 to-purple-500" style="width: 65%"></div>
+                </div>
+            </div>
+
+            <!-- 市场状态 -->
+            <div class="glass rounded-2xl p-5 border border-gray-700">
+                <div class="text-gray-400 text-sm mb-2">市场状态</div>
+                <div id="market-regime" class="text-2xl font-bold text-yellow-400 mb-1">趋势市</div>
+                <div class="text-sm text-gray-400">
+                    <span>ADX: <span id="adx-value" class="text-white">32.5</span></span>
+                    <span class="ml-3">波动: <span id="volatility" class="text-white">中等</span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 六维分析面板 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- 六维雷达图 -->
+            <div class="glass rounded-2xl p-5 border border-gray-700">
+                <h2 class="text-lg font-semibold mb-4">六维融合分析</h2>
+                <div class="h-80">
+                    <canvas id="radar-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- 各维度详情 -->
+            <div class="glass rounded-2xl p-5 border border-gray-700">
+                <h2 class="text-lg font-semibold mb-4">维度详情</h2>
+                <div class="space-y-4">
+                    <!-- 模型预测 -->
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-xl">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center">
+                                <span class="text-blue-400">🤖</span>
+                            </div>
+                            <div>
+                                <div class="font-medium">四模型融合</div>
+                                <div class="text-xs text-gray-400">Kronos + Chronos + DLinear + NLinear</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div id="model-score" class="text-lg font-bold text-green-400">+0.72</div>
+                            <div class="text-xs text-gray-400">权重 35%</div>
+                        </div>
+                    </div>
+
+                    <!-- 技术分析 -->
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-xl">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-10 h-10 bg-purple-500/20 rounded-lg flex items-center justify-center">
+                                <span class="text-purple-400">📊</span>
+                            </div>
+                            <div>
+                                <div class="font-medium">技术指标</div>
+                                <div class="text-xs text-gray-400">RSI: 42 | MACD: 金叉</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div id="tech-score" class="text-lg font-bold text-green-400">+0.45</div>
+                            <div class="text-xs text-gray-400">权重 20%</div>
+                        </div>
+                    </div>
+
+                    <!-- 情绪分析 -->
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-xl">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-10 h-10 bg-yellow-500/20 rounded-lg flex items-center justify-center">
+                                <span class="text-yellow-400">😨</span>
+                            </div>
+                            <div>
+                                <div class="font-medium">情绪指数</div>
+                                <div id="fear-greed-text" class="text-xs text-gray-400">恐惧贪婪: 35 (恐惧)</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div id="sentiment-score" class="text-lg font-bold text-green-400">+0.50</div>
+                            <div class="text-xs text-gray-400">权重 15%</div>
+                        </div>
+                    </div>
+
+                    <!-- 链上数据 -->
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-xl">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-10 h-10 bg-orange-500/20 rounded-lg flex items-center justify-center">
+                                <span class="text-orange-400">⛓️</span>
+                            </div>
+                            <div>
+                                <div class="font-medium">链上数据</div>
+                                <div id="onchain-text" class="text-xs text-gray-400">净流出 -1,234 BTC</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div id="onchain-score" class="text-lg font-bold text-green-400">+0.35</div>
+                            <div class="text-xs text-gray-400">权重 10%</div>
+                        </div>
+                    </div>
+
+                    <!-- 多周期 -->
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-xl">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-10 h-10 bg-green-500/20 rounded-lg flex items-center justify-center">
+                                <span class="text-green-400">📈</span>
+                            </div>
+                            <div>
+                                <div class="font-medium">多周期共振</div>
+                                <div id="timeframe-text" class="text-xs text-gray-400">1H↑ 4H↑ 1D→</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div id="timeframe-score" class="text-lg font-bold text-yellow-400">+0.20</div>
+                            <div class="text-xs text-gray-400">权重 20%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- K线图和风控面板 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <!-- K线图 -->
+            <div class="lg:col-span-2 glass rounded-2xl p-5 border border-gray-700">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold">BTC/USDT 走势</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="changeTimeframe('1h')" class="px-3 py-1 bg-blue-600 rounded-lg text-sm">1H</button>
+                        <button onclick="changeTimeframe('4h')" class="px-3 py-1 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm">4H</button>
+                        <button onclick="changeTimeframe('1d')" class="px-3 py-1 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm">1D</button>
+                    </div>
+                </div>
+                <div id="candlestick-chart" class="h-96"></div>
+            </div>
+
+            <!-- 风控面板 -->
+            <div class="glass rounded-2xl p-5 border border-gray-700">
+                <h2 class="text-lg font-semibold mb-4">风险控制</h2>
+                
+                <!-- 回撤指示 -->
+                <div class="mb-6">
+                    <div class="flex justify-between text-sm mb-2">
+                        <span class="text-gray-400">当前回撤</span>
+                        <span id="current-drawdown" class="text-yellow-400">-3.5%</span>
+                    </div>
+                    <div class="h-3 bg-gray-700 rounded-full overflow-hidden">
+                        <div id="drawdown-bar" class="h-full bg-gradient-to-r from-green-500 via-yellow-500 to-red-500" style="width: 23%"></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>0%</span>
+                        <span>熔断: 15%</span>
+                    </div>
+                </div>
+
+                <!-- 建议仓位 -->
+                <div class="bg-gray-800/50 rounded-xl p-4 mb-4">
+                    <div class="text-gray-400 text-sm mb-2">建议仓位</div>
+                    <div class="flex items-baseline space-x-2">
+                        <span id="suggested-position" class="text-2xl font-bold text-blue-400">$1,250</span>
+                        <span class="text-gray-400 text-sm">(12.5%)</span>
+                    </div>
+                </div>
+
+                <!-- 止损止盈 -->
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center p-3 bg-red-500/10 rounded-lg border border-red-500/30">
+                        <span class="text-red-400">止损</span>
+                        <span id="stop-loss" class="font-mono text-red-400">$96,234.56</span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 bg-green-500/10 rounded-lg border border-green-500/30">
+                        <span class="text-green-400">止盈</span>
+                        <span id="take-profit" class="font-mono text-green-400">$102,456.78</span>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="mt-6 grid grid-cols-2 gap-3">
+                    <button onclick="executeTrade('long')" class="py-3 bg-green-600 hover:bg-green-700 rounded-xl font-semibold transition">
+                        做多
+                    </button>
+                    <button onclick="executeTrade('short')" class="py-3 bg-red-600 hover:bg-red-700 rounded-xl font-semibold transition">
+                        做空
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 回测结果 -->
+        <div class="glass rounded-2xl p-5 border border-gray-700 mb-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-semibold">回测验证</h2>
+                <button onclick="runBacktest()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm transition">
+                    运行回测
+                </button>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-gray-800/50 rounded-xl p-4 text-center">
+                    <div class="text-gray-400 text-sm mb-1">总收益率</div>
+                    <div id="backtest-return" class="text-2xl font-bold text-green-400">+156.7%</div>
+                </div>
+                <div class="bg-gray-800/50 rounded-xl p-4 text-center">
+                    <div class="text-gray-400 text-sm mb-1">夏普比率</div>
+                    <div id="backtest-sharpe" class="text-2xl font-bold text-blue-400">2.34</div>
+                </div>
+                <div class="bg-gray-800/50 rounded-xl p-4 text-center">
+                    <div class="text-gray-400 text-sm mb-1">最大回撤</div>
+                    <div id="backtest-drawdown" class="text-2xl font-bold text-yellow-400">-12.3%</div>
+                </div>
+                <div class="bg-gray-800/50 rounded-xl p-4 text-center">
+                    <div class="text-gray-400 text-sm mb-1">胜率</div>
+                    <div id="backtest-winrate" class="text-2xl font-bold text-purple-400">62.5%</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部状态栏 -->
+    <footer class="glass border-t border-gray-700 py-3 fixed bottom-0 w-full">
+        <div class="max-w-7xl mx-auto px-4 flex justify-between items-center text-sm text-gray-400">
+            <div class="flex items-center space-x-4">
+                <span>最后更新: <span id="last-update">2024-01-15 16:30:00</span></span>
+                <span>|</span>
+                <span id="data-source">数据源: OKX</span>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span>延迟: <span id="latency" class="text-green-400">45ms</span></span>
+                <span>|</span>
+                <span>Kronos Pro v2.0</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 全局状态
+        let currentTimeframe = '1h';
+        let predictionData = null;
+        
+        // 初始化图表
+        function initCharts() {
+            // 六维雷达图
+            const ctx = document.getElementById('radar-chart').getContext('2d');
+            window.radarChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['模型预测', '技术指标', '情绪分析', '链上数据', '多周期', '自适应'],
+                    datasets: [{
+                        label: '得分',
+                        data: [0.72, 0.45, 0.50, 0.35, 0.20, 0.60],
+                        fill: true,
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        pointBackgroundColor: 'rgba(59, 130, 246, 1)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgba(59, 130, 246, 1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(255,255,255,0.1)' },
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            pointLabels: { color: 'rgba(255,255,255,0.7)' },
+                            ticks: { display: false },
+                            suggestedMin: -1,
+                            suggestedMax: 1
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            // K线图
+            initCandlestickChart();
+        }
+
+        function initCandlestickChart() {
+            // 生成示例数据
+            const dates = [];
+            const open = [], high = [], low = [], close = [];
+            let price = 98000;
+            
+            for (let i = 0; i < 100; i++) {
+                const date = new Date();
+                date.setHours(date.getHours() - (100 - i));
+                dates.push(date.toISOString());
+                
+                const change = (Math.random() - 0.5) * 1000;
+                const o = price;
+                const c = price + change;
+                const h = Math.max(o, c) + Math.random() * 500;
+                const l = Math.min(o, c) - Math.random() * 500;
+                
+                open.push(o);
+                close.push(c);
+                high.push(h);
+                low.push(l);
+                price = c;
+            }
+
+            const trace = {
+                x: dates,
+                close: close,
+                high: high,
+                low: low,
+                open: open,
+                increasing: {line: {color: '#22c55e'}},
+                decreasing: {line: {color: '#ef4444'}},
+                type: 'candlestick',
+                xaxis: 'x',
+                yaxis: 'y'
+            };
+
+            const layout = {
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                font: {color: '#9ca3af'},
+                xaxis: {
+                    rangeslider: {visible: false},
+                    gridcolor: 'rgba(255,255,255,0.1)'
+                },
+                yaxis: {
+                    gridcolor: 'rgba(255,255,255,0.1)',
+                    side: 'right'
+                },
+                margin: {l: 10, r: 60, t: 10, b: 40}
+            };
+
+            Plotly.newPlot('candlestick-chart', [trace], layout, {responsive: true});
+        }
+
+        // 刷新数据
+        async function refreshData() {
+            try {
+                const response = await fetch('/api/ultimate/predict', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({timeframe: currentTimeframe})
+                });
+                
+                if (response.ok) {
+                    predictionData = await response.json();
+                    updateUI(predictionData);
+                }
+            } catch (error) {
+                console.error('刷新失败:', error);
+            }
+        }
+
+        // 更新UI
+        function updateUI(data) {
+            if (!data || !data.prediction) return;
+            
+            const pred = data.prediction;
+            
+            // 更新信号卡片
+            const signalCard = document.getElementById('signal-card');
+            const signalText = document.getElementById('signal-text');
+            const signalConfidence = document.getElementById('signal-confidence');
+            
+            if (pred.direction === 'long') {
+                signalCard.className = 'glass rounded-2xl p-5 border border-green-500 glow-green';
+                signalText.textContent = '做多';
+                signalText.className = 'text-2xl font-bold text-green-400';
+            } else if (pred.direction === 'short') {
+                signalCard.className = 'glass rounded-2xl p-5 border border-red-500 glow-red';
+                signalText.textContent = '做空';
+                signalText.className = 'text-2xl font-bold text-red-400';
+            } else {
+                signalCard.className = 'glass rounded-2xl p-5 border border-yellow-500 glow-yellow';
+                signalText.textContent = '观望';
+                signalText.className = 'text-2xl font-bold text-yellow-400';
+            }
+            
+            signalConfidence.textContent = `置信度: ${(pred.confidence * 100).toFixed(0)}%`;
+            
+            // 更新得分
+            document.getElementById('total-score').textContent = pred.score > 0 ? `+${pred.score.toFixed(2)}` : pred.score.toFixed(2);
+            document.getElementById('score-bar').style.width = `${(pred.score + 1) / 2 * 100}%`;
+            
+            // 更新各维度
+            if (data.dimensions) {
+                const dims = data.dimensions;
+                updateDimension('model-score', dims.models?.score);
+                updateDimension('tech-score', dims.technical?.score);
+                updateDimension('sentiment-score', dims.sentiment?.score);
+                updateDimension('onchain-score', dims.onchain?.score);
+                updateDimension('timeframe-score', dims.timeframe?.score);
+                
+                // 更新雷达图
+                if (window.radarChart) {
+                    window.radarChart.data.datasets[0].data = [
+                        dims.models?.score || 0,
+                        dims.technical?.score || 0,
+                        dims.sentiment?.score || 0,
+                        dims.onchain?.score || 0,
+                        dims.timeframe?.score || 0,
+                        0.5 // 自适应权重
+                    ];
+                    window.radarChart.update();
+                }
+            }
+            
+            // 更新风控信息
+            if (data.risk) {
+                document.getElementById('btc-price').textContent = `$${data.risk.current_price?.toLocaleString() || '--'}`;
+                document.getElementById('suggested-position').textContent = `$${data.risk.suggested_position?.toLocaleString() || '--'}`;
+                
+                if (data.risk.stop_loss) {
+                    document.getElementById('stop-loss').textContent = `$${data.risk.stop_loss.recommended?.toLocaleString() || '--'}`;
+                }
+            }
+            
+            // 更新时间
+            document.getElementById('last-update').textContent = new Date().toLocaleString();
+        }
+
+        function updateDimension(elementId, score) {
+            const el = document.getElementById(elementId);
+            if (el && score !== undefined) {
+                el.textContent = score > 0 ? `+${score.toFixed(2)}` : score.toFixed(2);
+                el.className = `text-lg font-bold ${score > 0 ? 'text-green-400' : score < 0 ? 'text-red-400' : 'text-yellow-400'}`;
+            }
+        }
+
+        // 切换时间周期
+        function changeTimeframe(tf) {
+            currentTimeframe = tf;
+            refreshData();
+        }
+
+        // 执行交易
+        function executeTrade(direction) {
+            alert(`执行${direction === 'long' ? '做多' : '做空'}交易 (模拟)`);
+        }
+
+        // 运行回测
+        async function runBacktest() {
+            alert('回测功能开发中...');
+        }
+
+        // 页面加载完成
+        document.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+            refreshData();
+            
+            // 定时刷新 (每60秒)
+            setInterval(refreshData, 60000);
+        });
+    </script>
+</body>
+</html>

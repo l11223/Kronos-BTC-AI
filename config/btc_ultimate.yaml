@@ -1,0 +1,150 @@
+# Kronos BTC 终极预测系统配置
+# 版本: 6.0 Ultimate
+
+# ================================
+# 基础配置
+# ================================
+symbol: "BTC/USDT"
+exchange: "binance"
+mode: "prediction"  # prediction, backtest, training
+
+# ================================
+# 数据配置
+# ================================
+data:
+  history_years: 5          # 下载5年历史数据
+  timeframes:               # 多周期
+    - "1h"                  # 主周期
+    - "4h"                  # 中周期
+    - "1d"                  # 长周期
+  cache_dir: "./data/cache" # 数据缓存目录
+  update_on_start: true     # 启动时更新数据
+
+# ================================
+# 四模型配置
+# ================================
+models:
+  # Kronos - K线形态专家
+  kronos:
+    model_id: "shiyu-coder/Kronos-small"
+    tokenizer_id: "shiyu-coder/Kronos-tokenizer"
+    max_context: 512
+    lookback: 168           # 7天 * 24小时
+    predict_len: 24         # 预测24小时
+    temperature: 1.0
+    top_p: 0.9
+    enabled: true
+  
+  # Chronos - 概率预测
+  chronos:
+    model_id: "amazon/chronos-bolt-small"
+    context_length: 512
+    predict_len: 24
+    num_samples: 20
+    enabled: true
+  
+  # DLinear - 趋势分解
+  dlinear:
+    input_size: 168
+    horizon: 24
+    max_steps: 500
+    learning_rate: 0.001
+    enabled: true
+  
+  # NLinear - 近期模式
+  nlinear:
+    input_size: 168
+    horizon: 24
+    max_steps: 500
+    learning_rate: 0.001
+    enabled: true
+
+# ================================
+# 六维权重 (初始值)
+# ================================
+weights:
+  models: 0.35              # 四模型融合
+  technical: 0.20           # 技术指标
+  sentiment: 0.15           # 情绪分析
+  onchain: 0.10             # 链上数据
+  timeframe: 0.20           # 多周期
+  adaptive_lookback: 30     # 自适应回溯天数
+  adaptation_rate: 0.1      # 权重调整速率
+
+# ================================
+# 技术指标参数
+# ================================
+indicators:
+  rsi_period: 14
+  rsi_overbought: 70
+  rsi_oversold: 30
+  macd_fast: 12
+  macd_slow: 26
+  macd_signal: 9
+  bb_period: 20
+  bb_std: 2.0
+  atr_period: 14
+  volume_ma_period: 20
+
+# ================================
+# 情绪/链上 API
+# ================================
+sentiment:
+  fear_greed_url: "https://api.alternative.me/fng/"
+  cache_ttl: 3600           # 缓存1小时
+  # cryptoquant_api_key: ""   # 可选: CryptoQuant API Key
+
+# ================================
+# 风控配置
+# ================================
+risk:
+  max_position: 0.25        # 最大仓位 25%
+  min_position: 0.05        # 最小仓位 5%
+  stop_loss: 0.05           # 固定止损 5%
+  atr_stop_multiplier: 2.0  # ATR 止损倍数
+  trailing_stop: 0.03       # 追踪止损 3%
+  max_drawdown: 0.15        # 熔断回撤 15%
+  kelly_fraction: 0.5       # 半凯利
+
+# ================================
+# 回测配置
+# ================================
+backtest:
+  initial_cash: 10000       # 初始资金
+  fee_rate: 0.001           # 手续费 0.1%
+  slippage: 0.0005          # 滑点 0.05%
+  
+  # Walk-Forward
+  walk_forward:
+    train_period: "1Y"      # 训练期 1年
+    test_period: "3M"       # 测试期 3个月
+    n_splits: 8             # 8折
+  
+  # Monte Carlo
+  monte_carlo:
+    n_simulations: 1000     # 1000次模拟
+    confidence_level: 0.95  # 95%置信度
+
+# ================================
+# 信号配置
+# ================================
+signal:
+  min_confidence: 0.5       # 最小置信度
+  risk_reward_ratio: 2.0    # 风险回报比
+  signal_cooldown: 3600     # 信号冷却期(秒)
+
+# ================================
+# 日志配置
+# ================================
+logging:
+  level: "INFO"
+  file: "./logs/kronos.log"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# ================================
+# Web 服务配置
+# ================================
+webui:
+  host: "127.0.0.1"
+  port: 5000
+  debug: false

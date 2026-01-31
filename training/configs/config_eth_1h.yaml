@@ -1,0 +1,81 @@
+# Kronos Pro 6.0 - ETH 1小时模型训练配置
+# 专用于 ETH/USDT 1小时周期预测
+
+# 实验名称
+exp_name: "kronos_eth_1h_v6"
+
+# 数据配置
+data:
+  data_path: "../data/processed/ETH_USDT_1h.csv"
+  lookback_window: 168         # 7天历史 (168小时)
+  predict_window: 24           # 预测24小时
+  clip: 5.0
+  seed: 42
+  train_ratio: 0.7
+  val_ratio: 0.15
+  test_ratio: 0.15
+
+# 模型架构
+model:
+  s1_bits: 10
+  s2_bits: 10
+  n_layers: 12
+  d_model: 832
+  n_heads: 16
+  ff_dim: 2048
+  ffn_dropout_p: 0.2
+  attn_dropout_p: 0.0
+  resid_dropout_p: 0.2
+  token_dropout_p: 0.0
+  learn_te: true
+
+# Tokenizer 配置
+tokenizer:
+  d_in: 6
+  d_model: 256
+  n_heads: 4
+  ff_dim: 512
+  n_enc_layers: 4
+  n_dec_layers: 4
+  ffn_dropout_p: 0.0
+  attn_dropout_p: 0.0
+  resid_dropout_p: 0.0
+  s1_bits: 10
+  s2_bits: 10
+  beta: 0.05
+  gamma0: 1.0
+  gamma: 1.1
+  zeta: 0.05
+  group_size: 4
+
+# 训练配置
+training:
+  basemodel_epochs: 20
+  batch_size: 32
+  num_workers: 4
+  predictor_learning_rate: 4.0e-5
+  adam_beta1: 0.9
+  adam_beta2: 0.999
+  adam_weight_decay: 0.01
+  log_interval: 100
+  eval_interval: 500
+  save_interval: 1000
+
+# 预训练模型路径
+pretrained:
+  use_pretrained: true
+  tokenizer_path: "shiyu-coder/Kronos-tokenizer"
+  predictor_path: "shiyu-coder/Kronos-small"
+
+# 保存路径
+save:
+  base_path: "../models/kronos_eth_1h"
+  tokenizer_path: "../models/kronos_eth_1h/tokenizer"
+  model_path: "../models/kronos_eth_1h/model"
+  log_path: "../models/kronos_eth_1h/logs"
+
+# 硬件配置
+hardware:
+  device: "auto"
+  mixed_precision: true
+  gradient_checkpointing: false
